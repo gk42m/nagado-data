@@ -201,6 +201,17 @@ class Run(unittest.TestCase):
         self.assertIn('ncst 실패', m.log)
         self.assertNotIn('SECRET', json.dumps([st, m.errors, m.log]))
 
+    def test_forecast_first(self):
+        """하루 몫이 빠듯하면 실황이 먼저 빠지고 남은 예보 몫은 남는다."""
+        now = datetime(2026, 12, 24, 14, 23)
+        grids = [(i, 100) for i in range(224)]
+        for used, want in ((5000, True), (8000, False)):
+            st = {'v': 1, 'day': '', 'calls': {'VilageFcstInfoService_2.0': used}, 'grids': {}, 'nat': {}}
+            m = make.Maker(api.Api('K', st['calls'], '', opener=self.fake()), st, now)
+            kinds = {j[0] for j in m.grid_jobs(grids)}
+            self.assertEqual('ncst' in kinds, want)
+            self.assertIn('vilage', kinds)
+
     def test_leak_check(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, 'a.json'), 'w') as f:

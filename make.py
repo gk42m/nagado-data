@@ -76,7 +76,13 @@ class Maker:
                 b = base(self.now) if force else due(self.now, s.get(kind))
                 if b:
                     out.append((kind, g, b))
-        # 예보가 먼저 — 하루 몫이 모자라면 실황이 빠지게.
+        # 예보가 먼저 — 하루 몫이 모자라면 실황이 빠지게. 끊겨서 다시 묻는 몫(1할)까지 남은 예보용으로 떼어 둔다.
+        ncst = sum(j[0] == 'ncst' for j in out)
+        if ncst and not force:
+            keep = (len(out) - ncst + plan.forecasts_ahead(self.now) * len(grids)) * 1.1
+            if self.api.left('VilageFcstInfoService_2.0') < keep + ncst:
+                out = [j for j in out if j[0] != 'ncst']
+                self.log['ncst 건너뜀'] += ncst
         return sorted(out, key=lambda j: ('vilage', 'ultra', 'ncst').index(j[0]))
 
     def _ask_grid(self, job):
@@ -283,7 +289,7 @@ def main():
         if not a.light:
             m.run_grids(m.grid_jobs(sorted({(r['nx'], r['ny']) for r in regions}), force=a.all))
     fetch_s = round(time.monotonic() - t0, 1)
-    stats = {'sec': fetch_s, 'calls': api.run, 'ok': {k: v for k, v in m.log.items() if '실패' not in k}, 'fail': {k: v for k, v in m.log.items() if '실패' in k}}
+    stats = {'sec': fetch_s, 'calls': api.run, 'retries': api.retries, 'ok': {k: v for k, v in m.log.items() if '실패' not in k}, 'fail': {k: v for k, v in m.log.items() if '실패' in k}}
     if not any(g.get('hours') for g in st['grids'].values()):
         save_state(a.state, st)
         sys.exit(f'예보를 하나도 못 받음 — 내보내지 않는다: {m.errors}')

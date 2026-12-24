@@ -21,7 +21,7 @@ python3 -m unittest discover -s tests && python3 tools/count_day.py        # 시
 2. Settings › Secrets and variables › Actions 에 `DATA_GO_KR_KEY`.
 3. Actions › publish › Run workflow 로 한 번 → `https://<계정>.github.io/nagado-data/index.json` 확인.
 
-GitHub 서버에서 apis.data.go.kr 에 닿는지는 아직 못 봤다 — 첫 실행에서 확인할 것.
+GitHub 서버(해외)에서 apis.data.go.kr 에 닿는다(12-24 첫 실행 확인). 다만 요청마다 새로 연결하면 자주 끊겨 연결을 살려 쓰고(`KeepAlive`), 다시 묻는 몫 때문에 하루 한도가 빠듯하면 실황을 건너뛰어 예보 몫을 지킨다(`plan.forecasts_ahead`).
 
 ## 하루 호출 수(12-24, `tools/count_day.py`: 매시 23 · 53분 48번을 가짜 서버로 센 값, 재시도 빼고)
 시군구 256 → 5km 격자 224(겹침 제거). 한도는 data.go.kr 각 서비스 쪽의 「개발계정 신청 가능 트래픽」.

@@ -58,6 +58,12 @@ def due_vilage(now, have):
     return b if _t(have) < b else None
 
 
+def forecasts_ahead(now):
+    """오늘 남은 예보(단기 · 초단기) 받을 때의 수 — 이만큼의 몫은 실황이 쓰지 못한다."""
+    t = now - timedelta(minutes=12)
+    return sum(1 for h in VILAGE_HOURS if h > t.hour) + sum(1 for h in ULTRA_HOURS if h > t.hour)
+
+
 def older(now, got, minutes):
     return now - _t(got) >= timedelta(minutes=minutes) if got else True
 

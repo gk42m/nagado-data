@@ -2,13 +2,13 @@
 
 키는 환경 변수 DATA_GO_KR_KEY 로만 받는다. 오류 글에 주소(키가 들어 있다)를 절대 넣지 않는다.
 """
+import http.client
 import json
 import re
 import threading
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
 
 # 하루 한도(12-24 data.go.kr 각 서비스 쪽 「신청 가능 트래픽 · 개발계정」). 이 비율까지만 쓴다 — 같은 키를 쓰는 다른 곳과 다시 돌리기 몫.
 LIMITS = {
@@ -58,6 +58,31 @@ def parse_items(body):
     return [{k: '' if v is None else str(v).strip() for k, v in i.items()} for i in items if isinstance(i, dict)]
 
 
+class KeepAlive:
+    """연결을 실마다 하나씩 살려 두고 다시 쓴다 — 해외(GitHub 서버)에서 요청마다 새로 맺으면 자주 끊긴다(12-24 첫 실행: 224건에 76번 다시 물음)."""
+
+    def __init__(self, timeout=20):
+        self._timeout = timeout
+        self._local = threading.local()
+
+    def __call__(self, url):
+        u = urllib.parse.urlsplit(url)
+        c = getattr(self._local, 'c', None)
+        if c is None:
+            c = self._local.c = http.client.HTTPSConnection(u.hostname, timeout=self._timeout)
+        try:
+            c.request('GET', u.path + '?' + u.query, headers={'Connection': 'keep-alive', 'Accept': '*/*'})
+            r = c.getresponse()
+            body = r.read()
+        except Exception:
+            c.close()
+            self._local.c = None
+            raise
+        if r.status != 200:
+            raise urllib.error.HTTPError(u.path, r.status, r.reason, r.headers, None)
+        return body
+
+
 class Api:
     def __init__(self, key, calls, day, tps=20, timeout=20, opener=None):
         """calls = {서비스: 오늘 부른 수}(상태에 남는다), day = 한국 날짜."""
@@ -66,11 +91,12 @@ class Api:
         self.day = day
         self.run = {}  # 이번 실행에서 부른 수
         self.fails = {}
+        self.retries = 0  # 끊겨서 다시 물은 수
         self._gap = 1.0 / tps
         self._next = 0.0
         self._timeout = timeout
         self._lock = threading.Lock()
-        self._open = opener or (lambda url: urllib.request.urlopen(url, timeout=timeout).read())
+        self._open = opener or KeepAlive(timeout)
 
     def _admit(self, svc):
         with self._lock:
@@ -86,12 +112,17 @@ class Api:
         if at > now:
             time.sleep(at - now)
 
+    def left(self, svc):
+        """오늘 더 불러도 되는 수."""
+        return int(LIMITS.get(svc, 1000) * USE) - self.calls.get(svc, 0)
+
     def items(self, path, q):
         svc = service_of(path)
         url = 'https://apis.data.go.kr' + path + '?' + urllib.parse.urlencode({**q, 'serviceKey': self._key})
         err = None
         for attempt in range(2):
             self._admit(svc)
+            self.retries += attempt
             try:
                 rows = parse_items(self._open(url).decode('utf-8'))
                 self.fails[svc] = 0

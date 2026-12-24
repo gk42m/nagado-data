@@ -6,6 +6,11 @@ on:
     - cron: '23 * * * *'
     - cron: '53 * * * *'
   workflow_dispatch:
+    inputs:
+      all:
+        description: 때와 상관없이 전국 격자 셋 다 받기(점검용, 672번)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,7 +49,8 @@ jobs:
       - name: 받아서 만들기
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 make.py --state state.json.gz --out site
+          ALL: ${{ inputs.all && '--all' || '' }}
+        run: python3 make.py --state state.json.gz --out site $ALL
       - name: 상태 남기기
         if: always()
         uses: actions/cache/save@v4
