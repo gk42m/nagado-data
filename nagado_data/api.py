@@ -116,6 +116,17 @@ class Api:
         """오늘 더 불러도 되는 수."""
         return int(LIMITS.get(svc, 1000) * USE) - self.calls.get(svc, 0)
 
+    def touch(self, path, q, fetch):
+        """한 번 물어 답이 오기만 하면 참(내용은 안 본다)."""
+        self._admit(service_of(path))
+        try:
+            fetch('https://apis.data.go.kr' + path + '?' + urllib.parse.urlencode({**q, 'serviceKey': self._key}))
+            return True
+        except urllib.error.HTTPError:
+            return True
+        except Exception:
+            return False
+
     def items(self, path, q):
         svc = service_of(path)
         url = 'https://apis.data.go.kr' + path + '?' + urllib.parse.urlencode({**q, 'serviceKey': self._key})

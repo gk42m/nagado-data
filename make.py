@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from nagado_data import build, parse as P, plan
-from nagado_data.api import Api, ApiError
+from nagado_data.api import Api, ApiError, KeepAlive
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V = '/1360000/VilageFcstInfoService_2.0/'
@@ -261,6 +261,15 @@ def key_leaked(folder, extra, key):
     return False
 
 
+def reachable(api, tries=2):
+    """이 컴퓨터에서 apis.data.go.kr 에 닿나 — GitHub 러너마다 다르다(12-25 00:52 은 전부 시간 초과, 00:57 은 34초에 다 받음)."""
+    fetch = KeepAlive(8)
+    for _ in range(tries):
+        if api.touch(V.replace('VilageFcstInfoService_2.0', 'WthrWrnInfoService') + 'getPwnStatus', {**KMA, 'numOfRows': '1'}, fetch):
+            return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--state', default=os.path.join(HERE, 'state.json.gz'))
@@ -269,6 +278,7 @@ def main():
     ap.add_argument('--offline', action='store_true')
     ap.add_argument('--light', action='store_true')
     ap.add_argument('--all', action='store_true')
+    ap.add_argument('--probe', action='store_true', help='먼저 닿는지 보고 안 닿으면 75 로 끝낸다(워크플로가 다른 러너로 다시)')
     a = ap.parse_args()
     key = urllib.parse.unquote(os.environ.get('DATA_GO_KR_KEY', '').strip())
     if not key and not a.offline:
@@ -282,6 +292,9 @@ def main():
     if st['day'] != plan.ymd(now):
         st['day'], st['calls'] = plan.ymd(now), {}
     api = Api(key, st['calls'], st['day'])
+    if a.probe and not a.offline and not reachable(api):
+        print('이 컴퓨터에서는 apis.data.go.kr 에 닿지 않음', file=sys.stderr)
+        sys.exit(75)
     m = Maker(api, st, now)
     m.sidos = {r['id'][:2] for r in regions}
     if not a.offline:

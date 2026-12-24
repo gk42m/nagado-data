@@ -201,6 +201,22 @@ class Run(unittest.TestCase):
         self.assertIn('ncst 실패', m.log)
         self.assertNotIn('SECRET', json.dumps([st, m.errors, m.log]))
 
+    def test_reachable(self):
+        a = api.Api('K', {}, '', tps=10000, opener=self.fake())
+        real = make.KeepAlive
+        try:
+            def broken(_):
+                def f(url):
+                    raise TimeoutError(url)
+                return f
+            make.KeepAlive = broken
+            self.assertFalse(make.reachable(a))
+            make.KeepAlive = lambda _: self.fake()
+            self.assertTrue(make.reachable(a))
+        finally:
+            make.KeepAlive = real
+        self.assertEqual(a.calls['WthrWrnInfoService'], 3)
+
     def test_forecast_first(self):
         """하루 몫이 빠듯하면 실황이 먼저 빠지고 남은 예보 몫은 남는다."""
         now = datetime(2026, 12, 24, 14, 23)

@@ -11,6 +11,10 @@ on:
         description: 때와 상관없이 전국 격자 셋 다 받기(점검용, 672번)
         type: boolean
         default: false
+      try:
+        description: 몇 번째 시도인가(닿지 않는 러너를 만나면 스스로 늘려 다시 부른다)
+        type: string
+        default: '1'
 
 permissions:
   contents: read
@@ -46,22 +50,42 @@ jobs:
         run: |
           test -s state.json.gz || curl -sfL -m 30 -o state.json.gz \
             "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/state.json.gz" || rm -f state.json.gz
+      # 러너에 따라 공공데이터 서버에 아예 안 닿는다 → 다른 러너로 다시(다섯 번까지). 이번 실행은 아무것도 내보내지 않는다(지난 자료가 그대로 남는다).
       - name: 받아서 만들기
+        id: make
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          GH_TOKEN: ${{ github.token }}
           ALL: ${{ inputs.all && '--all' || '' }}
-        run: python3 make.py --state state.json.gz --out site $ALL
+          TRY: ${{ inputs.try || '1' }}
+        run: |
+          code=0
+          python3 make.py --probe --state state.json.gz --out site $ALL || code=$?
+          if [ "$code" = 75 ]; then
+            echo "ok=no" >> "$GITHUB_OUTPUT"
+            if [ "$TRY" -lt 5 ]; then
+              gh workflow run publish.yml -R "$GITHUB_REPOSITORY" -f try=$((TRY + 1)) -f all=${{ inputs.all || false }}
+              echo "::warning::닿지 않는 러너 — $((TRY + 1))번째로 다시"
+              exit 0
+            fi
+            echo "::error::다섯 번 모두 닿지 않음"; exit 1
+          fi
+          [ "$code" = 0 ] || exit "$code"
+          echo "ok=yes" >> "$GITHUB_OUTPUT"
       - name: 상태 남기기
-        if: always()
+        if: steps.make.outputs.ok == 'yes'
         uses: actions/cache/save@v4
         with:
           path: state.json.gz
           key: state-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/configure-pages@v5
+        if: steps.make.outputs.ok == 'yes'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.make.outputs.ok == 'yes'
         with:
           path: site
       - id: deploy
+        if: steps.make.outputs.ok == 'yes'
         uses: actions/deploy-pages@v4
       # 공개 저장소는 60일 동안 활동이 없으면 예약이 꺼진다 — 하루 한 번 스스로 켜 둔다.
       - name: 예약 살려 두기
