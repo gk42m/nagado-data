@@ -1,0 +1,5 @@
+site/
+state.json.gz*
+__pycache__/
+*.pyc
+.env

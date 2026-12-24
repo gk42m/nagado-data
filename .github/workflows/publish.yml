@@ -1,0 +1,69 @@
+name: publish
+# 매시 23분(시군구 격자 + 전국 자료) · 53분(특보 · 지진 · 공기처럼 한 번에 받는 것, 23분이 빠졌으면 그 몫까지).
+# 무엇을 받을지는 make.py 가 지난 상태를 보고 정한다 — 예약이 늦거나 빠져도 다음 번이 메운다.
+on:
+  schedule:
+    - cron: '23 * * * *'
+    - cron: '53 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 시험
+        run: python3 -m unittest discover -s tests
+      - name: 지난 상태(캐시)
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json.gz
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+      - name: 지난 상태(캐시가 없으면 내보낸 것에서)
+        run: |
+          test -s state.json.gz || curl -sfL -m 30 -o state.json.gz \
+            "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/state.json.gz" || rm -f state.json.gz
+      - name: 받아서 만들기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 make.py --state state.json.gz --out site
+      - name: 상태 남기기
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.json.gz
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      # 공개 저장소는 60일 동안 활동이 없으면 예약이 꺼진다 — 하루 한 번 스스로 켜 둔다.
+      - name: 예약 살려 두기
+        if: github.event.schedule == '23 * * * *'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H)" = "20" ]; then
+            gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/publish.yml/enable"
+          fi
