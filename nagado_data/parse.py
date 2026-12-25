@@ -408,6 +408,20 @@ def mid_ids(region):
     return c[3], land
 
 
+def uv_top(old, new, now):
+    """오늘의 최고 자외선 — 저녁 발표에는 낮 값이 없어 앞 발표의 것을 이어 둔다. top = [날짜, 값]."""
+    day = now.strftime('%Y-%m-%d')
+
+    def on(s):
+        if not s:
+            return []
+        t0 = datetime.fromisoformat(s['at'])
+        kept = [s['top'][1]] if (s.get('top') or [''])[0] == day else []
+        return kept + [v for h, v in s['v'] if (t0 + timedelta(hours=h)).strftime('%Y-%m-%d') == day]
+    vals = on(old) + on(new)
+    return {**new, 'top': [day, max(vals)]} if vals else new
+
+
 def mid_days(issues, region):
     """{발표: {'land': {…}, 'ta': {…}}} → 날짜별 하루(새 발표가 이기고, 빈 날은 앞 발표로)."""
     ta_id, land_id = mid_ids(region)

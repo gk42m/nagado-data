@@ -258,6 +258,12 @@ class PastTest(unittest.TestCase):
         self.assertNotIn('o3', P.air_near(reg, sts, P.air_rows([{**r, 'o3Value': '-'}]))[0])
         self.assertNotIn('o3', P.air_near(reg, sts, {'관악구|서울': ['2026-12-25T23:00', 38, 18, 2, 2]})[0])
 
+    def test_uv_top_survives_the_evening(self):
+        morning = P.uv_top(None, {'at': '2026-12-25T06:00', 'v': [[0, 0], [6, 2], [24, 5]]}, datetime(2026, 12, 25, 6, 20))
+        evening = P.uv_top(morning, {'at': '2026-12-25T18:00', 'v': [[0, 0], [18, 3]]}, datetime(2026, 12, 25, 18, 20))
+        self.assertEqual((morning['top'], evening['top']), (['2026-12-25', 2], ['2026-12-25', 2]))
+        self.assertEqual(P.uv_top(evening, {'at': '2026-12-26T06:00', 'v': [[6, 3]]}, datetime(2026, 12, 26, 6, 20))['top'], ['2026-12-26', 3])
+
 
 if __name__ == '__main__':
     unittest.main()

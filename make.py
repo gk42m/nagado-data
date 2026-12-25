@@ -196,7 +196,11 @@ class Maker:
         if 5 <= now.hour <= 18 or not cur:
             have = min((v['at'] for v in cur['v'].values()), default='') if cur else ''
             if have < iso(b):
-                self.nat('uv', 50, lambda: {**(cur['v'] if cur else {}), **many('/1360000/LivingWthrIdxServiceV5/getUVIdxV5', b, P.series)})
+                def uv():
+                    old = cur['v'] if cur else {}
+                    new = many('/1360000/LivingWthrIdxServiceV5/getUVIdxV5', b, P.series)
+                    return {**old, **{no: P.uv_top(old.get(no), v, now) for no, v in new.items()}}
+                self.nat('uv', 50, uv)
         kinds = plan.pollen_kinds(now)
         if not kinds:
             nat.pop('pollen', None)
