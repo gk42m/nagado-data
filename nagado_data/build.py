@@ -43,6 +43,7 @@ def region_json(region, st, now, live=None, fc=None, alarms=None):
         'now': {'at': g['ncst'], **g['now']} if g.get('now') else None,
         'iss': g.get('vilage'),
         'hours': P.pack_hours(g.get('hours', {})),
+        'past': P.pack_past(g.get('past')),
         'air': P.air_near(region, (nat.get('stations') or {}).get('v', []), live or {}),
         'dust': P.dust_days(fc or {}, region),
         'warn': P.warn_for(warn['v'], region) if warn else None,
@@ -83,12 +84,12 @@ def write_site(out_dir, regions, st, now, stats):
 
 
 def html(now: datetime):
-    li = ''.join(f'<li><a href="{u}">{n}</a> — {lic}</li>' for n, lic, u in SOURCES)
+    li = ''.join(f'<li><a href="{u}">{n}</a> ({lic})</li>' for n, lic, u in SOURCES)
     return ('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>나가도 돼? 자료</title><style>body{font:16px/1.7 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:680px;'
+            '<title>산책 날씨 자료</title><style>body{font:16px/1.7 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:680px;'
             'margin:0 auto;padding:32px 16px;color:#1b2b41}a{color:#1f6fd0}</style>'
-            '<h1>나가도 돼? 자료</h1><p>「나가도 돼?」 앱이 읽는 시군구별 날씨 · 공기 자료예요. 아래 공공데이터의 값을 고치지 않고 시군구별로 나눠 담았어요.'
+            '<h1>산책 날씨 자료</h1><p>산책 날씨 앱이 읽는 시군구별 날씨와 대기질 자료입니다. 아래 공공데이터의 값을 고치지 않고 시군구별로 나누어 담았습니다.'
             f' 마지막으로 만든 때: {now:%Y-%m-%d %H:%M}(한국 시각)</p><h2>출처</h2><ul>{li}</ul>'
-            '<p>이 페이지와 앱은 개인이 만들었고 기상청 · 한국환경공단 · 정부 기관과 관계가 없어요. '
-            '실시간 측정값은 확정 전 자료예요. 공식 정보는 <a href="https://www.weather.go.kr">기상청 날씨누리</a> · '
+            '<p>이 페이지와 앱은 개인이 만들었으며 기상청, 한국환경공단을 비롯한 정부 기관과 관계가 없습니다. '
+            '실시간 측정값은 확정 전 자료입니다. 공식 정보는 <a href="https://www.weather.go.kr">기상청 날씨누리</a>와 '
             '<a href="https://www.airkorea.or.kr">에어코리아</a>에서 확인하세요.</p></html>\n')

@@ -64,6 +64,23 @@ def ncst(rows):
     return out if out.get('t') is not None else None
 
 
+def keep_past(past, at, t, hours=27):
+    """지난 하루의 관측 기온 {'YYYY-MM-DDTHH': 도} — 「어제 이맘때」와 견주려고 하루 남짓만 남긴다."""
+    out = {**(past or {}), at[:13]: t}
+    first = (datetime.fromisoformat(at) - timedelta(hours=hours)).isoformat(timespec='hours')
+    return {k: v for k, v in sorted(out.items()) if k >= first}
+
+
+def pack_past(past):
+    """→ {'from': 첫 시각, 't': [한 시간씩, 못 잰 때는 null]}. 없으면 None."""
+    if not past:
+        return None
+    ks = sorted(past)
+    a, b = datetime.fromisoformat(ks[0] + ':00'), datetime.fromisoformat(ks[-1] + ':00')
+    n = int((b - a).total_seconds() // 3600) + 1
+    return {'from': a.isoformat(timespec='minutes'), 't': [past.get((a + timedelta(hours=i)).isoformat(timespec='hours')) for i in range(n)]}
+
+
 def forecast(rows):
     """초단기 · 단기예보 → {'YYYYMMDDHH': {t,w,h,s,r,p}}."""
     out = {}
@@ -239,13 +256,14 @@ def stations(rows):
 
 
 def air_rows(rows):
-    """실시간 → {'측정소|시도': [시각, pm10, pm25, 등급10, 등급25]} — 점검 중(둘 다 「-」)은 뺀다."""
+    """실시간 → {'측정소|시도': [시각, pm10, pm25, 등급10, 등급25, 오존 ppm, 오존 등급]} — 점검 중(둘 다 「-」)은 뺀다."""
     out = {}
     for r in rows:
         p10, p25 = num(r.get('pm10Value')), num(r.get('pm25Value'))
         if (p10 is None and p25 is None) or not r.get('stationName'):
             continue
-        out[f'{r["stationName"]}|{r.get("sidoName", "")}'] = [air_time(r.get('dataTime')), p10, p25, num(r.get('pm10Grade')), num(r.get('pm25Grade'))]
+        out[f'{r["stationName"]}|{r.get("sidoName", "")}'] = [air_time(r.get('dataTime')), p10, p25, num(r.get('pm10Grade')), num(r.get('pm25Grade')),
+                                                               num(r.get('o3Value')), num(r.get('o3Grade'))]
     return out
 
 
@@ -273,7 +291,10 @@ def air_near(region, sts, live, limit=5, max_m=25000):
         hits = by_name.get(n, [])
         v = next((v for s, v in hits if _same_sido(head, s)), None)
         if v:
-            out.append({'n': n, 'la': round(la, 4), 'lo': round(lo, 4), 'at': v[0], 'p10': v[1], 'p25': v[2], 'g10': v[3], 'g25': v[4]})
+            a = {'n': n, 'la': round(la, 4), 'lo': round(lo, 4), 'at': v[0], 'p10': v[1], 'p25': v[2], 'g10': v[3], 'g25': v[4]}
+            if len(v) > 6 and v[5] is not None:  # 12-25 앞에 받은 상태에는 오존이 없다
+                a['o3'], a['go3'] = v[5], v[6]
+            out.append(a)
     return out
 
 

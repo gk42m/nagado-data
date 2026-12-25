@@ -117,7 +117,10 @@ class Maker:
                         self._fail(kind, '기온 없음')
                         continue
                     if (s.get('ncst') or '') <= iso(b):
+                        if s.get('ncst') and s.get('now'):
+                            s['past'] = P.keep_past(s.get('past'), s['ncst'], s['now']['t'])  # past 를 두기 전의 상태에서 이어질 때
                         s['now'], s['ncst'], s['ncst_got'] = n, iso(b), iso(self.now)
+                        s['past'] = P.keep_past(s.get('past'), iso(b), n['t'])
                 else:
                     h = P.forecast(rows)
                     if not h:

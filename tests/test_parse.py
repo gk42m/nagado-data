@@ -236,5 +236,28 @@ class Run(unittest.TestCase):
             self.assertFalse(make.key_leaked(d, [], 'OTHER'))
 
 
+class PastTest(unittest.TestCase):
+    def test_keeps_a_day_and_marks_gaps(self):
+        p = None
+        for h in range(40):
+            if h == 30:
+                continue
+            at = (datetime(2026, 12, 24) + timedelta(hours=h)).isoformat(timespec='minutes')
+            p = P.keep_past(p, at, float(h))
+        k = P.pack_past(p)
+        self.assertEqual(k['from'], '2026-12-24T12:00')  # 마지막(39시간째)에서 27시간 앞
+        self.assertEqual((k['t'][0], k['t'][18], k['t'][-1], len(k['t'])), (12.0, None, 39.0, 28))
+        self.assertIsNone(P.pack_past({}))
+
+    def test_ozone_only_when_there(self):
+        r = {'stationName': '관악구', 'sidoName': '서울', 'dataTime': '2026-12-25 23:00', 'pm10Value': '38', 'pm25Value': '18', 'pm10Grade': '2', 'pm25Grade': '2', 'o3Value': '0.035', 'o3Grade': '2'}
+        sts = [['관악구', '서울', 37.48, 126.95]]
+        reg = {'lat': 37.5, 'lon': 126.95}
+        a = P.air_near(reg, sts, P.air_rows([r]))[0]
+        self.assertEqual((a['o3'], a['go3'], a['p25']), (0.035, 2, 18))
+        self.assertNotIn('o3', P.air_near(reg, sts, P.air_rows([{**r, 'o3Value': '-'}]))[0])
+        self.assertNotIn('o3', P.air_near(reg, sts, {'관악구|서울': ['2026-12-25T23:00', 38, 18, 2, 2]})[0])
+
+
 if __name__ == '__main__':
     unittest.main()
