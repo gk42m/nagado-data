@@ -23,6 +23,8 @@ python3 -m unittest discover -s tests && python3 tools/count_day.py        # 시
 
 GitHub 서버(해외)에서 apis.data.go.kr 에 닿는다(12-24 첫 실행 확인). 다만 요청마다 새로 연결하면 자주 끊겨 연결을 살려 쓰고(`KeepAlive`), 다시 묻는 몫 때문에 하루 한도가 빠듯하면 실황을 건너뛰어 예보 몫을 지킨다(`plan.forecasts_ahead`). **러너에 따라 아예 안 닿기도 한다**(12-25 00:52 전부 시간 초과 · 00:57 정상) → `--probe` 로 먼저 보고 안 닿으면 다른 러너로 다시 부른다(다섯 번까지). 맥의 `tools/kick.sh` 는 자료가 25분 넘게 낡으면 깨운다.
 
+**맥 없이 이어지는 길(12-25)**: GitHub 예약은 하루 몇 번만 돌아서 `tick.yml` 이 30분마다 `publish` 를 부르고 다음 자기 자신을 부른다. 기다림은 환경 `half-hour` 의 대기 타이머 25분(러너를 쓰지 않음, Settings › Environments). 사슬이 끊기면 예약이나 `tools/kick.sh` 가 다시 잇는다. 멈추려면 tick 워크플로를 끈다.
+
 ## 하루 호출 수(12-24, `tools/count_day.py`: 매시 23 · 53분 48번을 가짜 서버로 센 값, 재시도 빼고)
 시군구 256 → 5km 격자 224(겹침 제거). 한도는 data.go.kr 각 서비스 쪽의 「개발계정 신청 가능 트래픽」.
 

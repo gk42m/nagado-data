@@ -1,0 +1,40 @@
+name: tick
+# GitHub 예약(cron)은 하루 48번 중 몇 번만 돈다(12-25 실측 4번) → 끝나면 스스로 다음 것을 부르는 사슬.
+# 기다리는 동안은 환경 half-hour 의 대기 타이머(25분)라 러너를 쓰지 않는다. 남은 몇 분만 자서 23 · 53분에 맞춘다.
+# 사슬은 concurrency 로 늘 하나 — 끊기면 아래 예약이나 맥의 tools/kick.sh 가 다시 잇는다.
+on:
+  schedule:
+    - cron: '8 * * * *'
+    - cron: '38 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: half-hour
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 23 · 53분에 맞추기
+        run: |
+          now=$(( 10#$(date -u +%M) * 60 + 10#$(date -u +%S) ))
+          wait=$(( (23 * 60 - now % 1800 + 1800) % 1800 ))
+          if [ "$wait" -le 420 ]; then sleep "$wait"; fi
+      - name: 자료 받기 부르기
+        run: gh workflow run publish.yml -R "$GITHUB_REPOSITORY"
+      - name: 다음 것 잇기
+        if: always()
+        run: |
+          for i in 1 2 3 4 5; do
+            gh workflow run tick.yml -R "$GITHUB_REPOSITORY" && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
